@@ -3,25 +3,25 @@
 
 [![hexlet-check](https://github.com/LeeooBloom/vibecoding-claudecode-project-388/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/LeeooBloom/vibecoding-claudecode-project-388/actions)
 
-Соберите на Claude-скиллах трекер цен: он сам следит за товарами и присылает в Telegram только значимые изменения.
+Трекер проверяет цены по списку ссылок, сохраняет историю на GitHub и присылает значимые изменения в Telegram.
 
 Учебный проект Хекслета: https://ru.hexlet.io/programs/vibecoding-claudecode
 
 
 ## Как это работает
 
-Трекер собран из двух скиллов Claude Code в `.claude/skills/` и пары скриптов на стандартной библиотеке Python:
+Трекер собран из двух скиллов Claude Code в `.claude/skills/` и скриптов на Python:
 
 1. **`extract-price`** — по одной ссылке достаёт `{ regular_price, sale_price, has_credit }` из сырого HTML: JSON-LD, мета-теги, микроразметка, видимый текст.
-2. **`tracker`** — обходит список ссылок (`scripts/collect.sh`), сравнивает прогон с прошлым (`scripts/diff.py`), по правилам [`KNOWLEDGE.md`](KNOWLEDGE.md) оставляет только значимые изменения (порог ±1 % и не меньше 10 ₽, скидка, рассрочка, новые и пропавшие товары), сохраняет прогон в репозиторий [`tracker-data`](https://github.com/LeeooBloom/tracker-data) как `YYYY-MM-DD.json` и присылает сводку в Telegram через `send.py`.
-3. **Sub-agent `tracker-summary`** (`.claude/agents/`, модель Haiku) — формулирует сводку из готового diff: основная модель занимается логикой трекера, дешёвая — только текстом. Запасной вариант без модели — `scripts/summary.py`. Сравнение качества и стоимости — в [`COST.md`](.claude/skills/tracker/COST.md).
+2. **`tracker`** — обходит список ссылок (`scripts/collect.py`), сравнивает прогон с прошлым (`scripts/diff.py`), по правилам [`KNOWLEDGE.md`](KNOWLEDGE.md) оставляет только значимые изменения (порог ±1 % и не меньше 10 ₽, скидка, рассрочка, новые и пропавшие товары), сохраняет прогон в репозиторий [`tracker-data`](https://github.com/LeeooBloom/tracker-data) как `YYYY-MM-DD.json` и присылает сводку в Telegram через `send.py`.
+3. **Sub-agent `tracker-summary`** (`.claude/agents/`, модель Haiku) — формулирует сводку из готового diff: основная модель занимается логикой трекера, дешёвая — только текстом. Если сабагент недоступен, сводку по тем же правилам пишет основная модель. Сравнение качества и стоимости — в [`COST.md`](.claude/skills/tracker/COST.md).
 
 Сейчас отслеживаются авиабилеты Москва → Минеральные Воды на OneTwoTrip, Kupibilet, БилетыПлюс и Ozon Travel.
 
 ## Стек
 
 - [Claude Code](https://claude.com/claude-code) — скиллы `extract-price` и `tracker`
-- Python 3 (только стандартная библиотека), Bash, curl
+- Python 3 (только стандартная библиотека), curl для загрузки страниц
 - GitHub MCP — хранение истории прогонов в `tracker-data`
 - Telegram Bot API — уведомления
 
@@ -67,8 +67,8 @@ python3 send.py "тест"
 ```text
 📊 Трекер цен, 2026-11-12
 Значимые изменения с прогона 2026-11-11:
-• kupibilet.ru — цена выросла: 3 209 ₽ → 3 254 ₽ (+45 ₽, +1,40 %)
-• ozon.ru — цена выросла: 3 210 ₽ → 3 448 ₽ (+238 ₽, +7,41 %)
+🔺 kupibilet.ru — цена выросла: 3 209 ₽ → 3 254 ₽ (+45 ₽, +1,40 %)
+🔺 ozon.ru — цена выросла: 3 210 ₽ → 3 448 ₽ (+238 ₽, +7,41 %)
 
 Прогон: https://github.com/LeeooBloom/tracker-data/commit/…
 ```
@@ -82,9 +82,8 @@ python3 send.py "тест"
 **Скрипты по отдельности** (без Claude):
 
 ```bash
-.claude/skills/tracker/scripts/collect.sh > run.jsonl                    # собрать цены
+python3 -I .claude/skills/tracker/scripts/collect.py > run.jsonl                    # собрать цены
 python3 .claude/skills/tracker/scripts/diff.py prev.json run.jsonl > diff.json   # сравнить с прошлым прогоном (или "-" вместо prev.json)
-python3 send.py "$(python3 .claude/skills/tracker/scripts/summary.py diff.json)"  # отправить сводку
 ```
 
 ---
